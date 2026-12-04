@@ -95,7 +95,8 @@ main{padding:18px 20px calc(60px + env(safe-area-inset-bottom));display:grid;gri
 .wk.dropto,.bk.dropto{background:var(--accent);box-shadow:0 0 0 2px var(--accent)}
 .zone{position:absolute;left:2px;right:2px;bottom:3px;height:6px;border-radius:2px;opacity:.9;pointer-events:none}
 .bk .zone{bottom:4px;height:5px}
-.wk .lbl{position:absolute;bottom:13px;left:0;right:0;text-align:center;font-size:9px;color:#666;pointer-events:none}
+.wk .lbl{position:absolute;bottom:13px;left:0;right:0;text-align:center;font-size:9px;color:#8a877f;pointer-events:none}
+.wk .lbl.c{color:#555;font-weight:700}
 .root::after{content:"";position:absolute;left:50%;top:6px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--rc);pointer-events:none}
 .kbhint{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px;padding:4px 2px 0}
 #dropTip{color:var(--accent);font-weight:600}
@@ -140,6 +141,27 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
 .seqlabels div.blk{background:#111316}
 .seqlabels div.c{color:var(--text)}
 .seqlabels div i{flex:none;width:6px;height:6px;border-radius:50%}
+/* Pitch rows: the label column is drawn as a piano lying on its side */
+.seqlabels .pk{position:relative;justify-content:flex-end;padding:0 5px 0 0;background:#eceae4;color:#6a675f;border-bottom:1px solid #c9c6be;font-weight:600}
+.seqlabels .pk.c{color:#2a2823;border-bottom-color:#8f8c84}
+.seqlabels .pk.b::before{content:"";position:absolute;left:0;top:0;bottom:-1px;width:62%;background:#1d1d1f;border-radius:0 3px 3px 0;box-shadow:inset 0 -2px 0 #000}
+.seqlabels .pk.in{box-shadow:inset 4px 0 0 #f2a23a99}
+.seqlabels .pk.b.in::before{box-shadow:inset 4px 0 0 #f2a23acc,inset 0 -2px 0 #000}
+.seqlabels .pk.tonic{box-shadow:inset 6px 0 0 var(--accent);color:#1a1205}
+.seqlabels .pk.b.tonic::before{box-shadow:inset 6px 0 0 var(--accent),inset 0 -2px 0 #000}
+.seqlabels .pk.out{color:#b3b0a8}
+.seqlabels .pk i{position:relative;z-index:1}
+.lane .rowbg.in{background:#f2a23a0c}
+.lane .rowbg.tonic{background:#f2a23a1c}
+.lane .rowbg.out{background:#00000033}
+.harmony{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:-2px 0 10px;padding:8px 10px;background:var(--panel2);border-radius:8px}
+.harmony .hint{flex:1 1 220px}
+/* main keyboard: notes of the chosen scale get an amber top edge; the scale's home note a stronger one */
+.wk.insc{box-shadow:inset 0 5px 0 #f2a23a88}
+.bk.insc{box-shadow:inset 0 4px 0 #f2a23acc}
+.wk.tonic{box-shadow:inset 0 7px 0 var(--accent)}
+.bk.tonic{box-shadow:inset 0 6px 0 var(--accent)}
+.wk.tonic .lbl{color:#9a5a0c}
 .lane{position:relative;touch-action:pan-x pan-y;cursor:crosshair}
 .lane .rowbg{position:absolute;left:0;right:0;background:#ffffff05;pointer-events:none}
 .lane .note.other{opacity:.22!important;box-shadow:none}
@@ -369,6 +391,15 @@ select{background:var(--panel);border:1px solid var(--line);border-radius:6px;pa
       <label class="chk"><input type="checkbox" id="sClick"> Click</label>
       <button class="btn" id="sClear">Clear</button>
     </div>
+    <div class="harmony">
+      <label class="tf" title="The key of your song: its home note">Key <select id="sKey"></select></label>
+      <label class="tf" title="Notes in this scale sound good together. They're marked in amber here and on the keyboard.">Scale <select id="sScale">
+        <option value="off">Off (all notes)</option><option value="major">Major (bright)</option><option value="minor">Minor (moody)</option>
+        <option value="pent">Major pentatonic</option><option value="minpent">Minor pentatonic</option><option value="blues">Blues</option><option value="dorian">Dorian</option></select></label>
+      <label class="chk" title="Hide the notes outside the scale"><input type="checkbox" id="sFold"> Scale notes only</label>
+      <label class="tf" title="What one tap adds: a single note, or the chord built on that note from the scale">Place <select id="sPlace"><option value="1">Single note</option><option value="3">Chord (3 notes)</option><option value="4">Chord (4 notes)</option></select></label>
+      <span class="hint">Notes marked in amber are in the scale and sound good together. The brightest one is the home note.</span>
+    </div>
     <div class="seqscroll" id="seqScroll">
       <div class="seqgrid">
         <div class="seqcorner"></div><div class="seqruler" id="seqRuler"></div>
@@ -462,7 +493,31 @@ function confirmBox(text,yes='Delete'){
 /* =============== state =============== */
 const DEF={mode:'melodic',volumeDb:-2,tune:0,attack:.003,release:.35,cutoff:1,reverb:.15,velsens:.75,bend:2,transpose:0,oneshot:false,vellayer:true,
   drive:0,crush:0,reso:0,echo:0,echoTime:3,echoFb:.35,revSize:.4,chorus:0,vib:0,trem:0,wah:0,lfoRate:5,fenv:0,fenvTime:.5,glide:0};
-const defSeq=()=>({bpm:100,steps:16,swing:0,len:1,vel:100,notes:[]});
+const defSeq=()=>({bpm:100,steps:16,swing:0,len:1,vel:100,notes:[],scale:{root:0,type:'major'},fold:false,place:1});
+// Scales as semitone steps above the home note. Chords are built by stacking every other note of a 7-note scale;
+// for the 5- and 6-note scales the chords come from the 7-note scale they belong to.
+const SCALES={major:[0,2,4,5,7,9,11],minor:[0,2,3,5,7,8,10],pent:[0,2,4,7,9],minpent:[0,3,5,7,10],blues:[0,3,5,6,7,10],dorian:[0,2,3,5,7,9,10]};
+const CHORD_SCALE={pent:'major',minpent:'minor',blues:'minor'};
+const scaleOf=()=>{const sc=cur.seq.scale||{};return {root:sc.root||0,type:sc.type||'off',iv:SCALES[sc.type]||null}};
+const inScale=n=>{const sc=scaleOf();return !sc.iv||sc.iv.includes(((n-sc.root)%12+12)%12)};
+const isTonic=n=>{const sc=scaleOf();return !!sc.iv&&((n-sc.root)%12+12)%12===0};
+// the chord on note n: built from the scale when n is in it, otherwise a major chord (dominant 7th with 4 notes)
+function chordOn(n,size){
+  const sc=scaleOf(),iv=SCALES[CHORD_SCALE[sc.type]||sc.type],deg=iv?iv.indexOf(((n-sc.root)%12+12)%12):-1;
+  if(deg<0)return [0,4,7,10].slice(0,size).map(x=>n+x);
+  const base=n-iv[deg],out=[];
+  for(let k=0;k<size;k++){const d=deg+2*k;out.push(base+iv[d%iv.length]+12*Math.floor(d/iv.length))}
+  return out;
+}
+function chordName(ns){
+  const r=ns[0],t=ns[1]-r,f=ns[2]-r,sv=ns[3]!=null?ns[3]-r:null,root=NOTE_NAMES[((r%12)+12)%12];
+  const q=t===4&&f===7?'maj':t===3&&f===7?'min':t===3&&f===6?'dim':t===4&&f===8?'aug':'';
+  if(sv==null)return root+({maj:' major',min:' minor',dim:' diminished',aug:' augmented'}[q]||'');
+  if(q==='maj')return root+(sv===11?'maj7':'7');
+  if(q==='min')return root+(sv===10?'m7':'m(maj7)');
+  if(q==='dim')return root+(sv===10?'m7♭5':'dim7');
+  return root+' chord';
+}
 const S={...DEF};                                  // saved with the instrument
 const RT={octave:60,bendSemis:0,sustain:false};    // live performance state
 let cur={id:null,name:'Untitled Instrument',art:null,seq:defSeq()};
@@ -936,7 +991,12 @@ function seqRows(){
     return [...samples].sort((a,b)=>b.root-a.root||b.p.vlo-a.p.vlo)
       .map(s=>({n:s.root,sid:s.sid,label:s.name,color:s.color}));
   const rows=[];
-  for(let n=96;n>=24;n--){const m=samples.find(s=>s.root===n);rows.push({n,label:noteName(n),color:m?m.color:null,black:isBlack(n),c:n%12===0})}
+  const fold=cur.seq.fold&&scaleOf().iv;
+  for(let n=96;n>=24;n--){
+    if(fold&&!inScale(n))continue;
+    const m=samples.find(s=>s.root===n);
+    rows.push({n,label:noteName(n),color:m?m.color:null,black:isBlack(n),c:n%12===0,key:true});
+  }
   return rows;
 }
 function renderSeq(){
@@ -945,7 +1005,12 @@ function renderSeq(){
   ROWS=seqRows();
   const sq=cur.seq,W=sq.steps*CW,H=Math.max(1,ROWS.length)*RH,lane=$('lane');
   // labels
-  $('seqLabels').innerHTML=ROWS.length?ROWS.map(r=>`<div data-n="${r.n}" data-sid="${r.sid||''}" class="${r.black?'blk':''} ${r.c?'c':''}" title="${esc(r.label)}">${r.color?`<i style="background:${r.color}"></i>`:''}${esc(r.label)}</div>`).join('')
+  const scaleOn=!!scaleOf().iv;
+  const keyCls=r=>`pk ${r.black?'b':'w'}${r.c?' c':''}${scaleOn?(isTonic(r.n)?' tonic in':inScale(r.n)?' in':' out'):''}`;
+  const keyText=r=>r.black?'':r.c?r.label:r.label.replace(/-?\d+$/,'');
+  $('seqLabels').innerHTML=ROWS.length?ROWS.map(r=>r.key
+      ?`<div data-n="${r.n}" data-sid="" class="${keyCls(r)}" title="${esc(r.label)}${scaleOn&&inScale(r.n)?' · in the scale':''}">${r.color?`<i style="background:${r.color}" title="a sound is rooted here"></i>`:''}${keyText(r)}</div>`
+      :`<div data-n="${r.n}" data-sid="${r.sid||''}" title="${esc(r.label)}">${r.color?`<i style="background:${r.color}"></i>`:''}${esc(r.label)}</div>`).join('')
     :'<div style="height:auto;white-space:normal;padding:8px 6px">Add some sounds first</div>';
   // ruler
   let rh='';for(let i=0;i<sq.steps;i+=4)rh+=`<span style="left:${i*CW}px;${i%16===0?'color:var(--text)':''}">${Math.floor(i/16)+1}.${(i/4)%4+1}</span>`;
@@ -954,7 +1019,11 @@ function renderSeq(){
   lane.style.width=W+'px';lane.style.height=H+'px';
   lane.style.backgroundImage='linear-gradient(90deg,#ffffff40 1px,transparent 1px),linear-gradient(90deg,#ffffff22 1px,transparent 1px),linear-gradient(90deg,#ffffff0c 1px,transparent 1px),linear-gradient(180deg,#ffffff0a 1px,transparent 1px)';
   lane.style.backgroundSize=`${16*CW}px 100%,${4*CW}px 100%,${CW}px 100%,100% ${RH}px`;
-  let bg='';ROWS.forEach((r,i)=>{if(r.black)bg+=`<div class="rowbg" style="top:${i*RH}px;height:${RH}px"></div>`});
+  let bg='';ROWS.forEach((r,i)=>{
+    if(!r.key)return;
+    const cls=scaleOn?(isTonic(r.n)?'tonic':inScale(r.n)?'in':'out'):(r.black?'':null);
+    if(cls!==null)bg+=`<div class="rowbg ${cls}" style="top:${i*RH}px;height:${RH}px"></div>`;
+  });
   lane.innerHTML=bg+'<div class="playhead" id="playhead"></div>';
   $('playhead').style.width=CW+'px';
   renderSeqNotes();
@@ -993,6 +1062,15 @@ function addNote(n,s,l,v,sid=null){
   const note={n,s,l:clamp(l,1,sq.steps-s),v};if(sid)note.sid=sid;
   sq.notes.push(note);renderSeqNotes();markDirty();return note;
 }
+// one tap: a single note, or (Place: Chord, Pitch rows) the whole chord built on that note
+function placeAt(c){
+  const size=seqView()==='pitch'?+(cur.seq.place||1):1;
+  const pitches=size>1?chordOn(c.n,size).filter(n=>n>=24&&n<=96):[c.n];
+  const made=pitches.map(n=>addNote(n,c.s,cur.seq.len,cur.seq.vel,c.sid));
+  pitches.forEach(n=>previewPitch(n,cur.seq.vel,.4,c.sid));
+  if(size>1)toast(`${chordName(chordOn(c.n,size))} chord`);
+  return made;
+}
 function removeNote(note){cur.seq.notes=cur.seq.notes.filter(x=>x!==note);renderSeqNotes();markDirty()}
 function cellAt(e){
   const r=$('lane').getBoundingClientRect();
@@ -1007,27 +1085,29 @@ $('lane').addEventListener('pointerdown',e=>{
   lp={id:e.pointerId,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse',hit:noteAt(c),c,moved:false,created:null};
   if(!lp.touch){
     e.preventDefault();$('lane').setPointerCapture(e.pointerId);
-    if(!lp.hit){lp.created=addNote(c.n,c.s,cur.seq.len,cur.seq.vel,c.sid);previewPitch(c.n,cur.seq.vel,.3,c.sid)}
+    if(!lp.hit){lp.group=placeAt(c);lp.created=lp.group[0]}
   }
 });
 $('lane').addEventListener('pointermove',e=>{
   if(!lp||lp.id!==e.pointerId||lp.touch)return;
   if(Math.abs(e.clientX-lp.x)>5)lp.moved=true;
   const note=lp.created||lp.hit;
-  if(note&&lp.moved){const r=$('lane').getBoundingClientRect(),s=Math.floor((e.clientX-r.left)/CW);note.l=clamp(s-note.s+1,1,cur.seq.steps-note.s);renderSeqNotes()}
+  if(note&&lp.moved){const r=$('lane').getBoundingClientRect(),s=Math.floor((e.clientX-r.left)/CW),l=clamp(s-note.s+1,1,cur.seq.steps-note.s);
+    (lp.group&&lp.created===note?lp.group:[note]).forEach(x=>x.l=l);renderSeqNotes()}
 });
 $('lane').addEventListener('pointerup',e=>{
   if(!lp||lp.id!==e.pointerId)return;const L=lp;lp=null;
   if(L.touch){
     if(Math.hypot(e.clientX-L.x,e.clientY-L.y)>10)return;
-    if(L.hit)removeNote(L.hit);else{addNote(L.c.n,L.c.s,cur.seq.len,cur.seq.vel,L.c.sid);previewPitch(L.c.n,cur.seq.vel,.3,L.c.sid)}
+    if(L.hit)removeNote(L.hit);else placeAt(L.c);
     return;
   }
   if(L.hit&&!L.moved)removeNote(L.hit);else markDirty();
 });
 $('lane').addEventListener('pointercancel',()=>lp=null);
 $('seqLabels').addEventListener('click',e=>{const d=e.target.closest('[data-n]');if(!d)return;
-  previewPitch(+d.dataset.n,100,.5,d.dataset.sid||seqSid||null);
+  const size=seqView()==='pitch'?+(cur.seq.place||1):1;
+  (size>1?chordOn(+d.dataset.n,size):[+d.dataset.n]).forEach(n=>previewPitch(n,100,.5,d.dataset.sid||seqSid||null));
   if(d.dataset.sid)pickSound(d.dataset.sid);   // tapping a sound's name in Sounds rows picks it
 });
 
@@ -1101,6 +1181,8 @@ function syncTransport(){
   if($('sSound').innerHTML!==opts)$('sSound').innerHTML=opts;
   $('sSound').value=seqSid;
   [...$('sView').children].forEach(b=>b.classList.toggle('sel',b.dataset.v===seqView()));
+  const sc=scaleOf();$('sKey').value=sc.root;$('sScale').value=sc.type;$('sFold').checked=!!cur.seq.fold;$('sFold').disabled=!sc.iv;
+  $('sPlace').value=cur.seq.place||1;$('sPlace').disabled=seqView()!=='pitch';
 }
 // choose the sound new notes use; it also becomes the sound the editor and "This sound" knobs work on
 function pickSound(sid){
@@ -1110,6 +1192,12 @@ function pickSound(sid){
   syncTransport();renderSeqNotes();
 }
 $('sSound').onchange=e=>pickSound(e.target.value);
+$('sKey').innerHTML=NOTE_NAMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+const setScale=ch=>{cur.seq.scale={...scaleOf(),...ch};delete cur.seq.scale.iv;seqScrollTo=true;renderSeq();refreshZones();markDirty()};
+$('sKey').onchange=e=>setScale({root:+e.target.value});
+$('sScale').onchange=e=>setScale({type:e.target.value});
+$('sFold').onchange=e=>{cur.seq.fold=e.target.checked;seqScrollTo=true;renderSeq();markDirty()};
+$('sPlace').onchange=e=>{cur.seq.place=+e.target.value;markDirty()};
 $('sView').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.v===seqView())return;cur.seq.view=b.dataset.v;seqScrollTo=true;renderSeq();markDirty()};
 $('sPlay').onclick=()=>SEQ.playing?seqStop():seqPlay();
 $('sRec').onclick=()=>{SEQ.rec=!SEQ.rec;if(SEQ.rec&&!SEQ.playing)seqPlay();syncTransport()};
@@ -1348,7 +1436,7 @@ function buildKeyboard(){
   for(let n=LOW;n<=HIGH;n++){
     const el=document.createElement('div');
     el.className=isBlack(n)?'bk':'wk';
-    if(!isBlack(n)&&n%12===0)el.innerHTML=`<span class="lbl">${noteName(n)}</span>`;
+    if(!isBlack(n))el.innerHTML=n%12===0?`<span class="lbl c">${noteName(n)}</span>`:`<span class="lbl">${NOTE_NAMES[n%12]}</span>`;
     el.dataset.n=n;el.appendChild(Object.assign(document.createElement('div'),{className:'zone'}));
     kb.appendChild(el);keyEls[n]=el;
   }
@@ -1387,6 +1475,7 @@ function refreshZones(){
     el.querySelector('.zone').style.background=m?m.s.color:'transparent';
     const isRoot=m&&m.s.root===n+S.transpose;
     el.classList.toggle('root',!!isRoot);if(isRoot)el.style.setProperty('--rc',m.s.color);
+    const on=!!scaleOf().iv;el.classList.toggle('insc',on&&inScale(n+S.transpose));el.classList.toggle('tonic',on&&isTonic(n+S.transpose));
   }
 }
 

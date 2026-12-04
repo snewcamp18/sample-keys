@@ -22,6 +22,7 @@ everything is saved on the device you're using.
 - Attack, release, tone, reverb, velocity and pitch-bend controls
 - MIDI controllers in Chrome and Edge on Mac, Windows and Android (iPhone browsers don't support MIDI)
 - Step sequencer with swing, live recording and a click track; sequence any of an instrument's sounds, by pitch or one row per sound
+- A piano keyboard down the side of the sequencer, a key-and-scale guide that marks the notes that sound good together, and one-tap chords
 - Per-sound tune, volume, attack, release, tone, reverb and pan, alongside the instrument-wide knobs
 - Effects: drive, lo-fi, resonance, tempo-synced echo, reverb size, chorus, vibrato, tremolo, wah, filter envelope and glide
 - Soft and loud velocity layers: record each key twice and the app picks the take that matches how hard you play
